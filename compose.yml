@@ -2,6 +2,7 @@ services:
   razzia:
     build: .
     image: razzia:local
+    # image: ghcr.io/stijnpiron/razzia:dev
     ports:
       - "3000:3000"
     volumes:
@@ -12,3 +13,4 @@ services:
     # environment:
     #   MANAGER_PASSWORD: "change-me"
     #   JWT_SECRET: "" # optional, 32+ characters
+    #   PUBLIC_URL: "https://quiz.example.com" # optional, shown in the QR code

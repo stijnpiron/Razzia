@@ -23,8 +23,14 @@ const ManagerGamePage = () => {
   const navigate = useNavigate()
   const { gameId: gameIdParam } = useParams({ from: "/party/manager/$gameId" })
   const { socket, isConnected } = useSocket()
-  const { gameId, status, settings, updateManager, resetManager } =
-    useManagerStore()
+  const {
+    gameId,
+    status,
+    settings,
+    updateManager,
+    updateDoParticipants,
+    resetManager,
+  } = useManagerStore()
   const { setQuestionStates } = useQuestionStore()
   const { t } = useTranslation()
   const [startCountdown, setStartCountdown] = useState(false)
@@ -32,6 +38,12 @@ const ManagerGamePage = () => {
   useSocketConnection()
 
   useEvent(EVENTS.GAME.STATUS, ({ name, data }) => {
+    if (name === STATUS.DO_DONE && "participants" in data) {
+      updateDoParticipants(data.participants)
+
+      return
+    }
+
     if (name in GAME_STATE_COMPONENTS_MANAGER) {
       updateManager({ status: createStatus(name, data) })
     }

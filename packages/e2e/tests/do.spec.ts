@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test"
+import { EVENTS } from "@razzia/common/constants"
+import { STATUS } from "@razzia/common/types/game/status"
 import { DO_QUIZZ } from "@razzia/e2e/utils/constants"
+import { seedQuizz } from "@razzia/e2e/utils/editor"
 import { expect, test } from "@razzia/e2e/utils/fixtures"
 import { t } from "@razzia/e2e/utils/i18n"
 import { createGame, next, startGame } from "@razzia/e2e/utils/manager"
@@ -18,6 +21,80 @@ const tapDone = async (player: Page) => {
   }
 }
 
+const moveParticipantUp = async (manager: Page, username: string) => {
+  const row = manager.locator("[data-do-row]", { hasText: username })
+
+  await row.focus()
+  await manager.keyboard.press("Space")
+  await expect(row).toHaveAttribute("aria-pressed", "true")
+  await expect
+    .poll(async () => {
+      await manager.keyboard.press("ArrowUp")
+
+      return row.evaluate((element) => getComputedStyle(element).transform)
+    })
+    .toMatch(/matrix.*-/u)
+  await manager.keyboard.press("Space")
+}
+
+test("captures roster updates arriving before the ranking screen mounts", async ({
+  page: manager,
+  newPage,
+}) => {
+  const socketUrl = /\/ws\/\?/u
+  const participant = {
+    playerId: "queued-player",
+    username: "Queued participant",
+    done: true,
+  }
+
+  await manager.route(socketUrl, async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.continue()
+
+      return
+    }
+
+    const response = await route.fetch()
+    // Keep polling so both statuses arrive in one Engine.IO batch.
+    let body = (await response.text()).replace(
+      '"upgrades":["websocket"]',
+      '"upgrades":[]',
+    )
+
+    if (body.includes('"name":"SELECT_ANSWER"')) {
+      body += `\x1e42${JSON.stringify([
+        EVENTS.GAME.STATUS,
+        {
+          name: STATUS.DO_DONE,
+          data: { done: [participant], participants: [participant] },
+        },
+      ])}`
+      await route.fulfill({ response, body })
+      await manager.unroute(socketUrl)
+
+      return
+    }
+
+    await route.fulfill({ response, body })
+  })
+
+  const pin = await createGame(manager, DO_QUIZZ)
+  const alice = await newPage()
+
+  await joinGame(alice, pin, "Alice")
+  await expect(manager.getByText("Alice")).toBeVisible()
+  await startGame(manager)
+
+  const rows = manager.locator("[data-do-row]")
+
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toHaveText(participant.username)
+  await expect(
+    manager.getByRole("button", { name: t("game:do.submit") }),
+  ).toBeVisible()
+})
+
 test("manager ranks players and points follow the order", async ({
   page: manager,
   newPage,
@@ -34,6 +111,10 @@ test("manager ranks players and points follow the order", async ({
   await expect(manager.getByText("Bob")).toBeVisible()
   await startGame(manager)
 
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await expect(
+    manager.locator("[data-do-row]", { hasText: "Bob" }),
+  ).toBeVisible()
   await tapDone(alice)
   await expect(
     manager.getByText("Alice").locator("xpath=ancestor::*[@data-do-row]"),
@@ -44,24 +125,161 @@ test("manager ranks players and points follow the order", async ({
   const bobRow = manager.locator("[data-do-row]", { hasText: "Bob" })
 
   await bobRow.waitFor({ state: "visible" })
-  await bobRow.focus()
-  await manager.keyboard.press("Space")
-  await manager.keyboard.press("ArrowUp")
-  await manager.keyboard.press("Space")
+  await moveParticipantUp(manager, "Bob")
 
   await expect(manager.locator("[data-do-row]").first()).toHaveText(/Bob/u)
 
-  await manager
-    .getByRole("button", { name: t("game:do.submit") })
-    .click()
+  await bob.reload()
+  await expect(
+    bob.getByRole("button", { name: t("game:do.done") }),
+  ).toBeVisible()
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await expect(manager.locator("[data-do-row]").first()).toHaveText(/Bob/u)
+  await tapDone(bob)
+  await expect(bobRow).not.toContainText(t("game:do.notDone"))
+  await expect(manager.locator("[data-do-row]").first()).toHaveText("Bob")
+
+  await manager.getByRole("button", { name: t("game:do.submit") }).click()
 
   await expect(bob.getByText("+1000")).toBeVisible()
-  await expect(alice.getByText("+0")).toBeVisible()
   await expectPoints(bob, 1000)
   await expectPoints(alice, 0)
 
   await expect(manager.getByText("Bob").first()).toBeVisible()
   await next(manager)
+})
+
+test("manager refresh restores participants and completion state", async ({
+  page: manager,
+  newPage,
+}) => {
+  const pin = await createGame(manager, DO_QUIZZ)
+  const alice = await newPage()
+  const bob = await newPage()
+
+  await joinGame(alice, pin, "Alice")
+  await joinGame(bob, pin, "Bob")
+  await expect(manager.getByText("Bob")).toBeVisible()
+  await startGame(manager)
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+
+  await manager.reload()
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await tapDone(bob)
+  await expect(
+    manager.locator("[data-do-row]", { hasText: "Bob" }),
+  ).not.toContainText(t("game:do.notDone"))
+  await manager.reload()
+
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await expect(manager.locator("[data-do-row]").first()).toHaveText("Bob")
+  await expect(manager.locator("[data-do-row]").last()).toContainText(
+    t("game:do.notDone"),
+  )
+
+  await bob.reload()
+  await expect(bob.getByText(t("game:waitingForAnswers"))).toBeVisible()
+  await manager.getByRole("button", { name: t("game:do.submit") }).click()
+  await expect(bob.getByText("+1000")).toBeVisible()
+  await expectPoints(alice, 0)
+})
+
+test("a late joiner appears without tapping Done", async ({
+  page: manager,
+  newPage,
+}) => {
+  const pin = await createGame(manager, DO_QUIZZ)
+  const alice = await newPage()
+
+  await joinGame(alice, pin, "Alice")
+  await expect(manager.getByText("Alice")).toBeVisible()
+  await startGame(manager)
+  await expect(manager.locator("[data-do-row]")).toHaveCount(1)
+
+  const bob = await newPage()
+
+  await bob.goto(`/?pin=${pin}`)
+  await bob.getByPlaceholder(t("game:usernamePlaceholder")).fill("Bob")
+  await bob.getByRole("button", { name: t("common:submit") }).click()
+  await expect(
+    bob.getByRole("button", { name: t("game:do.done") }),
+  ).toBeVisible()
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await expect(
+    manager.locator("[data-do-row]", { hasText: "Bob" }),
+  ).toContainText(t("game:do.notDone"))
+
+  await tapDone(bob)
+  await manager.reload()
+  await expect(manager.locator("[data-do-row]").first()).toHaveText("Bob")
+  await manager.getByRole("button", { name: t("game:do.submit") }).click()
+  await expect(bob.getByText("+1000")).toBeVisible()
+})
+
+test("manual Do questions show the roster without Done buttons or reconnects", async ({
+  page: manager,
+  newPage,
+}) => {
+  const subject = "E2E Manual Do"
+
+  seedQuizz(subject, {
+    questions: [
+      {
+        type: "slide",
+        question: "Assignment introduction",
+        answers: [],
+        cooldown: 3,
+        time: 10,
+      },
+      {
+        type: "do",
+        question: "Complete the assignment",
+        instruction: "The manager chooses the winner",
+        answers: [],
+        cooldown: 5,
+        manualProceed: true,
+        time: 10,
+        options: { doneButton: false },
+      },
+    ],
+  })
+
+  const pin = await createGame(manager, subject)
+  const alice = await newPage()
+  const bob = await newPage()
+
+  await joinGame(alice, pin, "Alice")
+  await joinGame(bob, pin, "Bob")
+  await expect(manager.getByText("Alice")).toBeVisible()
+  await expect(manager.getByText("Bob")).toBeVisible()
+  await startGame(manager)
+  await expect(manager.getByText("Assignment introduction")).toBeVisible()
+  await next(manager)
+
+  await expect(
+    manager.getByRole("heading", { name: "Complete the assignment" }),
+  ).toBeVisible()
+  await expect(manager.locator("[data-do-row]")).toHaveCount(0)
+  await next(manager)
+
+  await expect(manager.locator("[data-do-row]")).toHaveCount(2)
+  await expect(
+    manager.locator("[data-do-row]", { hasText: "Alice" }),
+  ).toBeInViewport()
+  await expect(
+    manager.locator("[data-do-row]", { hasText: "Bob" }),
+  ).toBeInViewport()
+  await expect(
+    alice.getByRole("button", { name: t("game:do.done") }),
+  ).toHaveCount(0)
+  await expect(
+    bob.getByRole("button", { name: t("game:do.done") }),
+  ).toHaveCount(0)
+  await moveParticipantUp(manager, "Bob")
+  await expect(manager.locator("[data-do-row]").first()).toHaveText(/Bob/u)
+  await manager.getByRole("button", { name: t("game:do.submit") }).click()
+  await expect(bob.getByText("+1000")).toBeVisible()
+  await expectPoints(alice, 0)
 })
 
 test("drag to rank writes the order into the reveal", async ({
@@ -77,9 +295,7 @@ test("drag to rank writes the order into the reveal", async ({
 
   await tapDone(alice)
 
-  await manager
-    .getByRole("button", { name: t("game:do.submit") })
-    .click()
+  await manager.getByRole("button", { name: t("game:do.submit") }).click()
 
   await expect(
     manager.getByText(t("game:do.points", { points: 1000 })),

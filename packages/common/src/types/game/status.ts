@@ -24,6 +24,12 @@ export const STATUS = {
 
 export type Status = (typeof STATUS)[keyof typeof STATUS]
 
+export interface DoParticipant {
+  playerId: string
+  username: string
+  done: boolean
+}
+
 export interface CommonStatusDataMap {
   SHOW_START: { time: number; subject: string; media?: QuestionMedia }
   SHOW_PREPARED: {
@@ -55,7 +61,7 @@ export interface CommonStatusDataMap {
     answersOnly: boolean
     puzzleOrder?: number[]
     instruction?: string
-    doParticipants?: Array<{ playerId: string; username: string }>
+    doParticipants?: DoParticipant[]
   }
   SHOW_RESULT: {
     correct: boolean
@@ -92,6 +98,7 @@ interface ManagerExtraStatus {
   SHOW_LEADERBOARD: { oldLeaderboard: Player[]; leaderboard: Player[] }
   DO_DONE: {
     done: Array<{ playerId: string; username: string }>
+    participants: DoParticipant[]
   }
 }
 

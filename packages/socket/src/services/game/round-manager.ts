@@ -24,6 +24,8 @@ import type {
 } from "@razzia/common/types/game"
 import type { Server, Socket } from "@razzia/common/types/game/socket"
 import {
+  type CommonStatusDataMap,
+  type DoParticipant,
   type Status,
   STATUS,
   type StatusDataMap,
@@ -151,6 +153,43 @@ export class RoundManager {
 
   private isDo(): boolean {
     return this.question.type === QUESTION_TYPES.DO
+  }
+
+  private buildDoParticipants(): DoParticipant[] {
+    const doneIds = this.doDone.map((done) => done.playerId)
+    const players = this.opts.players.getAll()
+    const ordered = [
+      ...doneIds.flatMap((id) => {
+        const player = this.opts.players.findById(id)
+
+        return player ? [player] : []
+      }),
+      ...players.filter((player) => !doneIds.includes(player.id)),
+    ]
+
+    return ordered.map((player) => ({
+      playerId: player.id,
+      username: player.username,
+      done: doneIds.includes(player.id),
+    }))
+  }
+
+  getDoAnswerData(): CommonStatusDataMap["SELECT_ANSWER"] | null {
+    return this.acceptingAnswers && this.isDo() ? this.buildAnswerData() : null
+  }
+
+  syncDoParticipants(): void {
+    if (!this.acceptingAnswers || !this.isDo()) {
+      return
+    }
+
+    this.doDone = this.doDone.filter((done) =>
+      this.opts.players.findById(done.playerId),
+    )
+    this.opts.send(this.opts.getManagerId(), STATUS.DO_DONE, {
+      done: this.doDone,
+      participants: this.buildDoParticipants(),
+    })
   }
 
   private isPin(): boolean {
@@ -434,26 +473,7 @@ export class RoundManager {
     this.startTime = Date.now()
     this.acceptingAnswers = true
 
-    this.opts.broadcast(STATUS.SELECT_ANSWER, {
-      question: this.question.question,
-      answers: puzzleOrder
-        ? puzzleOrder.map((index) => this.question.answers[index])
-        : this.question.answers,
-      media: this.question.media,
-      time: this.question.time,
-      totalPlayer: this.opts.players.count(),
-      questionType: this.question.type,
-      options: this.question.options,
-      answersOnly: this.opts.getSettings().answersOnly,
-      puzzleOrder,
-      instruction: this.isDo() ? this.question.instruction : undefined,
-      doParticipants: this.isDo()
-        ? this.opts.players.getAll().map((player) => ({
-            playerId: player.id,
-            username: player.username,
-          }))
-        : undefined,
-    })
+    this.opts.broadcast(STATUS.SELECT_ANSWER, this.buildAnswerData())
 
     if (this.isDo()) {
       // The manager submits the ranking; the question stays open until then.
@@ -469,6 +489,26 @@ export class RoundManager {
     }
 
     this.runStep(0)
+  }
+
+  private buildAnswerData(): CommonStatusDataMap["SELECT_ANSWER"] {
+    const puzzleOrder = this.isPuzzle() ? this.getPuzzleOrder() : undefined
+
+    return {
+      question: this.question.question,
+      answers: puzzleOrder
+        ? puzzleOrder.map((index) => this.question.answers[index])
+        : this.question.answers,
+      media: this.question.media,
+      time: this.question.time,
+      totalPlayer: this.opts.players.count(),
+      questionType: this.question.type,
+      options: this.question.options,
+      answersOnly: this.opts.getSettings().answersOnly,
+      puzzleOrder,
+      instruction: this.isDo() ? this.question.instruction : undefined,
+      doParticipants: this.isDo() ? this.buildDoParticipants() : undefined,
+    }
   }
 
   // ── Steps ────────────────────────────────────────────────────────────────
@@ -755,11 +795,12 @@ export class RoundManager {
       return
     }
 
-    this.doDone = [...this.doDone, { playerId: player.id, username: player.username }]
+    this.doDone = [
+      ...this.doDone,
+      { playerId: player.id, username: player.username },
+    ]
 
-    this.opts.send(this.opts.getManagerId(), STATUS.DO_DONE, {
-      done: this.doDone,
-    })
+    this.syncDoParticipants()
 
     this.opts.send(player.id, STATUS.WAIT, {
       text: "game:waitingForAnswers",
@@ -808,6 +849,9 @@ export class RoundManager {
   updatePlayerId(oldId: string, newId: string): void {
     this.playersAnswers = this.playersAnswers.map((answer) =>
       answer.playerId === oldId ? { ...answer, playerId: newId } : answer,
+    )
+    this.doDone = this.doDone.map((done) =>
+      done.playerId === oldId ? { ...done, playerId: newId } : done,
     )
   }
 

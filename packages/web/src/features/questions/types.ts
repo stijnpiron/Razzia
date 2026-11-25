@@ -3,7 +3,10 @@ import type {
   QuestionMedia,
   QuestionOptions,
 } from "@razzia/common/types/game"
-import type { ManagerStatusDataMap } from "@razzia/common/types/game/status"
+import type {
+  DoParticipant,
+  ManagerStatusDataMap,
+} from "@razzia/common/types/game/status"
 
 export interface AnswerComponentProps {
   answers: string[]
@@ -11,7 +14,7 @@ export interface AnswerComponentProps {
   puzzleOrder?: number[]
   instruction?: string
   time?: number
-  doParticipants?: Array<{ playerId: string; username: string }>
+  doParticipants?: DoParticipant[]
   media?: QuestionMedia
   onSubmit: (_answerKeys: number[]) => void
   onSubmitPin?: (_pin: PinPoint) => void

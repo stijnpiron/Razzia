@@ -5,6 +5,27 @@ import type {
   DoTimerExpiry,
   QuestionOptions,
 } from "@razzia/common/types/game"
+import type { DoParticipant } from "@razzia/common/types/game/status"
+
+export const mergeDoParticipants = ({
+  current,
+  participants,
+}: {
+  current: DoParticipant[]
+  participants: DoParticipant[]
+}): DoParticipant[] => {
+  const byId = new Map(participants.map((p) => [p.playerId, p]))
+  const currentIds = new Set(current.map((p) => p.playerId))
+
+  return [
+    ...current.flatMap((p) => {
+      const participant = byId.get(p.playerId)
+
+      return participant ? [participant] : []
+    }),
+    ...participants.filter((p) => !currentIds.has(p.playerId)),
+  ]
+}
 
 export const DEFAULT_DO_FLOW: DoFlow = DO_FLOWS.TIMER
 

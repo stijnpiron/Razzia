@@ -1,5 +1,5 @@
 import { EVENTS, NO_TIME_LIMIT } from "@razzia/common/constants"
-import type { ManagerStatusDataMap } from "@razzia/common/types/game/status"
+import type { DoParticipant } from "@razzia/common/types/game/status"
 import Button from "@razzia/web/components/Button"
 import {
   useEvent,
@@ -11,6 +11,7 @@ import {
   getDoDoneButton,
   getDoFlow,
   getDoTimerExpiry,
+  mergeDoParticipants,
 } from "@razzia/web/features/questions/do/utils"
 import type { AnswerComponentProps } from "@razzia/web/features/questions/types"
 import {
@@ -35,36 +36,6 @@ import clsx from "clsx"
 import { CheckCircle2, GripVertical } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-
-interface DoParticipant {
-  playerId: string
-  username: string
-  done: boolean
-}
-
-const mergeDone = (
-  current: DoParticipant[],
-  done: Array<{ playerId: string; username: string }>,
-): DoParticipant[] => {
-  const doneIds = new Set(done.map((d) => d.playerId))
-  const missing = done.filter(
-    (d) => !current.some((p) => p.playerId === d.playerId),
-  )
-
-  if (missing.length === 0) {
-    return current.map((p) => ({ ...p, done: doneIds.has(p.playerId) }))
-  }
-
-  const lastDoneIndex = current.reduce(
-    (last, p, index) => (p.done ? index : last),
-    -1,
-  )
-  const rows = [...current]
-
-  rows.splice(lastDoneIndex + 1, 0, ...missing.map((d) => ({ ...d, done: true })))
-
-  return rows.map((p) => ({ ...p, done: doneIds.has(p.playerId) }))
-}
 
 const DoTimer = ({ time, expiry }: { time: number; expiry: string }) => {
   const { t } = useTranslation()
@@ -138,7 +109,7 @@ const DoAnswers = ({
   instruction,
   options,
   time,
-  doParticipants = [],
+  doParticipants,
   onSubmit,
   readOnly,
 }: AnswerComponentProps) => {
@@ -151,27 +122,40 @@ const DoAnswers = ({
   const doneButton = getDoDoneButton(options)
   const expiry = getDoTimerExpiry(options)
 
-  const [order, setOrder] = useState<DoParticipant[]>([])
-  const [seeded, setSeeded] = useState(false)
+  const [order, setOrder] = useState<DoParticipant[]>(
+    () => doParticipants ?? [],
+  )
 
   useEffect(() => {
-    if (!isManager || seeded || doParticipants.length === 0) {
+    if (!isManager || !doParticipants) {
       return
     }
 
-    setOrder(doParticipants.map((p) => ({ ...p, done: false })))
-    setSeeded(true)
-  }, [isManager, seeded, doParticipants])
+    setOrder((current) =>
+      mergeDoParticipants({ current, participants: doParticipants }),
+    )
+  }, [isManager, doParticipants])
 
-  useEvent(EVENTS.GAME.STATUS, ({ name, data }) => {
-    if (!isManager || name !== "DO_DONE") {
-      return
-    }
+  useEvent(
+    EVENTS.MANAGER.PLAYER_UPDATED,
+    ({ previousId, player: updatedPlayer }) => {
+      if (!isManager) {
+        return
+      }
 
-    const { done } = data as ManagerStatusDataMap["DO_DONE"]
-
-    setOrder((current) => mergeDone(current, done))
-  })
+      setOrder((current) =>
+        current.map((p) =>
+          p.playerId === previousId
+            ? {
+                ...p,
+                playerId: updatedPlayer.id,
+                username: updatedPlayer.username,
+              }
+            : p,
+        ),
+      )
+    },
+  )
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),

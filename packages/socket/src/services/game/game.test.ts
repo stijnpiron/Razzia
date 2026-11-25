@@ -480,6 +480,123 @@ describe("game result", () => {
 })
 
 describe("do questions", () => {
+  it("restores the full roster before and after a player taps Done", async () => {
+    const { game, sockets, start, createSocket, lastEvent } = setup(
+      createQuizz([createDoQuestion()]),
+    )
+
+    await start()
+    const manager = createSocket("manager-reconnected", MANAGER)
+
+    game.reconnect(manager)
+    expect(
+      lastEvent(manager.id, EVENTS.MANAGER.SUCCESS_RECONNECT)?.data,
+    ).toMatchObject({
+      status: {
+        name: STATUS.SELECT_ANSWER,
+        data: {
+          doParticipants: [
+            { playerId: "alice", username: "Alice", done: false },
+            { playerId: "bob", username: "Bob", done: false },
+          ],
+        },
+      },
+    })
+
+    game.selectAnswer(sockets[1], [])
+    game.reconnect(manager)
+    expect(
+      lastEvent(manager.id, EVENTS.MANAGER.SUCCESS_RECONNECT)?.data,
+    ).toMatchObject({
+      status: {
+        name: STATUS.SELECT_ANSWER,
+        data: {
+          doParticipants: [
+            { playerId: "bob", username: "Bob", done: true },
+            { playerId: "alice", username: "Alice", done: false },
+          ],
+        },
+      },
+    })
+  })
+
+  it("keeps completion order and points when players reconnect", async () => {
+    const { game, sockets, start, createSocket, status, lastEvent } = setup(
+      createQuizz([createDoQuestion()]),
+    )
+
+    await start()
+    game.selectAnswer(sockets[1], [])
+    const bob = createSocket("bob-new", "bob")
+    const alice = createSocket("alice-new", "alice")
+
+    game.reconnect(bob)
+    game.reconnect(alice)
+    expect(status(MANAGER)?.data).toMatchObject({
+      done: [{ playerId: bob.id, username: "Bob" }],
+      participants: [
+        { playerId: bob.id, username: "Bob", done: true },
+        { playerId: alice.id, username: "Alice", done: false },
+      ],
+    })
+    expect(
+      lastEvent(bob.id, EVENTS.PLAYER.SUCCESS_RECONNECT)?.data,
+    ).toMatchObject({ status: { name: STATUS.WAIT } })
+    game.selectAnswer(bob, [])
+    game.selectAnswer(alice, [])
+    expect(status(MANAGER)?.data).toMatchObject({
+      done: [
+        { playerId: bob.id, username: "Bob" },
+        { playerId: alice.id, username: "Alice" },
+      ],
+    })
+
+    game.advance()
+    await vi.advanceTimersByTimeAsync(TICK_MS)
+    expect(status(bob.id)?.data).toMatchObject({ points: 1000 })
+    expect(status(alice.id)?.data).toMatchObject({ points: 0 })
+  })
+
+  it("updates the roster for late joins and removals but retains disconnected players", async () => {
+    const { game, sockets, start, createSocket, status } = setup(
+      createQuizz([createDoQuestion()]),
+    )
+
+    await start()
+    const carol = createSocket("carol")
+
+    expect(game.join(carol, "Carol")).toBeNull()
+    expect(status(carol.id)?.name).toBe(STATUS.SELECT_ANSWER)
+    expect(status(MANAGER)?.data).toMatchObject({
+      participants: [
+        { playerId: "alice" },
+        { playerId: "bob" },
+        { playerId: "carol" },
+      ],
+    })
+
+    game.selectAnswer(carol, [])
+    game.kickPlayer(carol.id)
+    expect(status(MANAGER)?.data).toMatchObject({
+      done: [],
+      participants: [{ playerId: "alice" }, { playerId: "bob" }],
+    })
+
+    game.setPlayerDisconnected(sockets[1].id)
+    game.selectAnswer(sockets[0], [])
+    expect(status(MANAGER)?.data).toMatchObject({
+      participants: [
+        { playerId: "alice", done: true },
+        { playerId: "bob", done: false },
+      ],
+    })
+
+    game.removePlayer(sockets[1].id)
+    expect(status(MANAGER)?.data).toMatchObject({
+      participants: [{ playerId: "alice", done: true }],
+    })
+  })
+
   it("scores players linearly by the manager's ranking", async () => {
     const { game, sockets, status, start } = setup(
       createQuizz([createDoQuestion()]),

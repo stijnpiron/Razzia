@@ -161,7 +161,9 @@ class Game {
     const statusData = { name: status, data }
 
     if (this._manager.id === target) {
-      this.managerStatus = statusData
+      if (status !== STATUS.DO_DONE) {
+        this.managerStatus = statusData
+      }
     } else {
       this.playerStatus.set(target, statusData)
     }
@@ -176,17 +178,30 @@ class Game {
       return "errors:game.locked"
     }
 
-    if (this._settings.generatedUsernames) {
-      const taken = this.playerManager.getAll().map((player) => player.username)
+    const name = this._settings.generatedUsernames
+      ? createNickname(
+          this.playerManager.getAll().map((player) => player.username),
+        )
+      : username
 
-      return this.playerManager.join(socket, createNickname(taken))
-    }
-
-    if (!username) {
+    if (!name) {
       return "errors:auth.usernameTooShort"
     }
 
-    return this.playerManager.join(socket, username)
+    const error = this.playerManager.join(socket, name)
+
+    if (error) {
+      return error
+    }
+
+    const data = this.round.getDoAnswerData()
+
+    if (data) {
+      this.sendStatus(socket.id, STATUS.SELECT_ANSWER, data)
+      this.round.syncDoParticipants()
+    }
+
+    return null
   }
 
   dispose() {
@@ -216,6 +231,7 @@ class Game {
   kickPlayer(playerId: string) {
     if (this.playerManager.kick(playerId)) {
       this.playerStatus.delete(playerId)
+      this.round.syncDoParticipants()
     }
   }
 
@@ -249,6 +265,12 @@ class Game {
     }
 
     const status = (() => {
+      const data = this.round.getDoAnswerData()
+
+      if (data) {
+        return { name: STATUS.SELECT_ANSWER, data }
+      }
+
       if (this.managerStatus) {
         return this.managerStatus
       }
@@ -297,6 +319,7 @@ class Game {
     this.round.updatePlayerId(oldSocketId, socket.id)
     player.connected = true
     this.notifyPlayerUpdated(oldSocketId, player)
+    this.round.syncDoParticipants()
 
     if (replacesConnection) {
       this.io.in(oldSocketId).disconnectSockets(true)
@@ -342,6 +365,7 @@ class Game {
     if (player) {
       this.io.to(this._manager.id).emit(EVENTS.MANAGER.REMOVE_PLAYER, player.id)
       this.playerManager.broadcastCount()
+      this.round.syncDoParticipants()
     }
 
     return player
