@@ -1,5 +1,6 @@
 # ---- BASE ----
-FROM node:26-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS base
+# Build architecture-independent JavaScript natively, not through QEMU.
+FROM --platform=$BUILDPLATFORM node:26-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 AS base
 RUN npm install -g pnpm
 
 # ---- BUILDER ----
