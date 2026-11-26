@@ -38,7 +38,11 @@ export const scoreQuestion = (
 
     const points = (playerAnswer?.points ?? 0) * scoreMultiplier
     const isDo = question.type === QUESTION_TYPES.DO
-    const isCorrect = isDo ? points > 0 : scoreMultiplier > 0
+    // A do question has no wrong answer: everyone the manager ranked finished
+    // the task, so only unranked players count as incorrect.
+    const isCorrect = isDo
+      ? (playerAnswer?.answerIds.length ?? 0) > 0
+      : scoreMultiplier > 0
     const penalty =
       !isDo && !isCorrect && playerAnswer ? (question.penalty ?? 0) : 0
 

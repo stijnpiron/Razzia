@@ -554,7 +554,7 @@ describe("do questions", () => {
     game.advance()
     await vi.advanceTimersByTimeAsync(TICK_MS)
     expect(status(bob.id)?.data).toMatchObject({ points: 1000 })
-    expect(status(alice.id)?.data).toMatchObject({ points: 0 })
+    expect(status(alice.id)?.data).toMatchObject({ points: 500 })
   })
 
   it("updates the roster for late joins and removals but retains disconnected players", async () => {
@@ -615,12 +615,12 @@ describe("do questions", () => {
     await vi.advanceTimersByTimeAsync(TICK_MS)
 
     expect(status("bob")?.data).toMatchObject({ points: 1000 })
-    expect(status("alice")?.data).toMatchObject({ points: 0 })
+    expect(status("alice")?.data).toMatchObject({ points: 500 })
     expect(status(MANAGER)?.name).toBe(STATUS.SHOW_RESPONSES)
     expect(status(MANAGER)?.data).toMatchObject({
       doRanking: [
         { playerId: "bob", username: "Bob", points: 1000 },
-        { playerId: "alice", username: "Alice", points: 0 },
+        { playerId: "alice", username: "Alice", points: 500 },
       ],
     })
   })
@@ -642,7 +642,7 @@ describe("do questions", () => {
     await vi.advanceTimersByTimeAsync(TICK_MS)
 
     expect(status("alice")?.data).toMatchObject({ points: 1000 })
-    expect(status("bob")?.data).toMatchObject({ points: 0 })
+    expect(status("bob")?.data).toMatchObject({ points: 500, correct: true })
   })
 
   it("ignores submissions outside the answer phase", async () => {

@@ -231,7 +231,7 @@ test("manager ranks players and points follow the order", async ({
 
   await expect(bob.getByText("+1000")).toBeVisible()
   await expectPoints(bob, 1000)
-  await expectPoints(alice, 0)
+  await expectPoints(alice, 500)
 
   await expect(manager.getByText("Bob").first()).toBeVisible()
   await next(manager)
@@ -269,7 +269,7 @@ test("manager refresh restores participants and completion state", async ({
   await expect(bob.getByText(t("game:waitingForAnswers"))).toBeVisible()
   await manager.getByRole("button", { name: t("game:do.submit") }).click()
   await expect(bob.getByText("+1000")).toBeVisible()
-  await expectPoints(alice, 0)
+  await expectPoints(alice, 500)
 })
 
 test("a late joiner appears without tapping Done", async ({
@@ -367,7 +367,7 @@ test("manual Do questions show the roster without Done buttons or reconnects", a
   await expect(manager.locator("[data-do-row]").first()).toHaveText(/Bob/u)
   await manager.getByRole("button", { name: t("game:do.submit") }).click()
   await expect(bob.getByText("+1000")).toBeVisible()
-  await expectPoints(alice, 0)
+  await expectPoints(alice, 500)
 })
 
 test("drag to rank writes the order into the reveal", async ({

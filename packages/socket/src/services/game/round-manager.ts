@@ -831,7 +831,7 @@ export class RoundManager {
             return 0
           }
 
-          return total <= 1 ? 1 : (total - 1 - rank) / (total - 1)
+          return total <= 1 ? 1 : (total - rank) / total
         })()
 
         return {

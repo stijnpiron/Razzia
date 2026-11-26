@@ -182,7 +182,7 @@ A `"do"` question sends players off to do a real task. Players don't answer anyt
 - `options.flow`: `"timer"` (a countdown is shown) or `"open"` (no countdown; the question runs until the manager submits)
 - `options.doneButton`: `true` (default) shows players a one-way **Done** button. With `false`, players only see the task and the manager ranks everyone from the start
 - `options.timerExpiry`: Only for `flow: "timer"` — `"stop"` (default) freezes the countdown at 0:00, `"elapsed"` keeps counting up. The timer is a hint only in both cases: the question stays open until the manager submits the ranking
-- Scoring: rank 1 earns `maxPoints`, the last ranked player earns 0, points fall linearly in between. `penalty` is ignored. Players are ranked by their Done taps first (in tap order); everyone else sits at the bottom in join order until the manager drags them
+- Scoring: rank 1 earns `maxPoints`, points fall linearly to `maxPoints / totalRanked` for the last ranked player. `penalty` is ignored. Players are ranked by their Done taps first (in tap order); everyone else sits at the bottom in join order until the manager drags them. Every ranked player counts as correct on the result screen; only players who never tapped Done see the "wrong" result
 - Survey mode: allowed — the reveal shows the ranking, without points
 
 ## Slides
