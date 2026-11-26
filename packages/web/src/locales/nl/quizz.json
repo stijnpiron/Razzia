@@ -71,7 +71,7 @@
       },
       "instruction": "Taakinstructie",
       "instructionPlaceholder": "bijv. Stapel de bekers zo snel mogelijk",
-      "instructionHint": "Getoond aan spelers terwijl ze de taak uitvoeren",
+      "instructionHint": "Getoond aan spelers terwijl ze de taak uitvoeren. Ondersteunt Markdown.",
       "doFlow": "Verloop",
       "doFlowTimer": "Timer",
       "doFlowOpen": "Open (zonder timer)",

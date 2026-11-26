@@ -71,7 +71,7 @@
       },
       "instruction": "Polecenie zadania",
       "instructionPlaceholder": "np. Ustaw kubki tak szybko, jak potrafisz",
-      "instructionHint": "Wyświetlane graczom podczas wykonywania zadania",
+      "instructionHint": "Wyświetlane graczom podczas wykonywania zadania. Obsługuje Markdown.",
       "doFlow": "Przebieg",
       "doFlowTimer": "Timer",
       "doFlowOpen": "Otwarty (bez timera)",

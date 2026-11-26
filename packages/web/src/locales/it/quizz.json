@@ -71,7 +71,7 @@
       },
       "instruction": "Istruzione del compito",
       "instructionPlaceholder": "ad es. Impila i bicchieri il più velocemente possibile",
-      "instructionHint": "Mostrato ai giocatori mentre eseguono il compito",
+      "instructionHint": "Mostrato ai giocatori mentre eseguono il compito. Supporta Markdown.",
       "doFlow": "Flusso",
       "doFlowTimer": "Timer",
       "doFlowOpen": "Aperto (senza timer)",

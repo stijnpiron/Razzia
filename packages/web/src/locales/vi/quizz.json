@@ -71,7 +71,7 @@
       },
       "instruction": "Hướng dẫn nhiệm vụ",
       "instructionPlaceholder": "vd. Xếp các cốc nhanh nhất có thể",
-      "instructionHint": "Hiển thị cho người chơi khi họ thực hiện nhiệm vụ",
+      "instructionHint": "Hiển thị cho người chơi khi họ thực hiện nhiệm vụ. Hỗ trợ Markdown.",
       "doFlow": "Diễn tiến",
       "doFlowTimer": "Hẹn giờ",
       "doFlowOpen": "Mở (không hẹn giờ)",

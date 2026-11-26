@@ -71,7 +71,7 @@
       },
       "instruction": "Instrucción de la tarea",
       "instructionPlaceholder": "p. ej. Apila los vasos lo más rápido posible",
-      "instructionHint": "Se muestra a los jugadores mientras realizan la tarea",
+      "instructionHint": "Se muestra a los jugadores mientras realizan la tarea. Admite Markdown.",
       "doFlow": "Flujo",
       "doFlowTimer": "Temporizador",
       "doFlowOpen": "Abierto (sin temporizador)",

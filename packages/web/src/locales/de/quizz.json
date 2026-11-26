@@ -71,7 +71,7 @@
       },
       "instruction": "Aufgabenanweisung",
       "instructionPlaceholder": "z. B. Staple die Becher so schnell wie möglich",
-      "instructionHint": "Wird den Spielern angezeigt, während sie die Aufgabe ausführen",
+      "instructionHint": "Wird den Spielern angezeigt, während sie die Aufgabe ausführen. Unterstützt Markdown.",
       "doFlow": "Ablauf",
       "doFlowTimer": "Timer",
       "doFlowOpen": "Offen (ohne Timer)",

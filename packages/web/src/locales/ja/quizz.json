@@ -71,7 +71,7 @@
       },
       "instruction": "タスクの指示",
       "instructionPlaceholder": "例：コップをできるだけ早く積む",
-      "instructionHint": "プレイヤーがタスクを行っている間に表示されます",
+      "instructionHint": "プレイヤーがタスクを行っている間に表示されます。Markdownに対応しています。",
       "doFlow": "進行",
       "doFlowTimer": "タイマー",
       "doFlowOpen": "オープン（タイマーなし）",

@@ -164,7 +164,7 @@ A `"do"` question sends players off to do a real task. Players don't answer anyt
 {
   "type": "do",
   "question": "Stack the cups!",
-  "instruction": "Fastest tower wins",
+  "instruction": "Build a tower:\n\n1. Stack the cups\n2. Keep it standing",
   "answers": [],
   "cooldown": 5,
   "time": 60,
@@ -178,7 +178,7 @@ A `"do"` question sends players off to do a real task. Players don't answer anyt
 ```
 
 - `answers`: Always an empty array; `solutions` is not used
-- `instruction`: Optional task text shown to players below the question
+- `instruction`: Optional Markdown text shown below the question and on the player's task screen. Use headings, lists, emphasis, links and line breaks to structure instructions. Raw HTML is not rendered.
 - `options.flow`: `"timer"` (a countdown is shown) or `"open"` (no countdown; the question runs until the manager submits)
 - `options.doneButton`: `true` (default) shows players a one-way **Done** button. With `false`, players only see the task and the manager ranks everyone from the start
 - `options.timerExpiry`: Only for `flow: "timer"` — `"stop"` (default) freezes the countdown at 0:00, `"elapsed"` keeps counting up. The timer is a hint only in both cases: the question stays open until the manager submits the ranking

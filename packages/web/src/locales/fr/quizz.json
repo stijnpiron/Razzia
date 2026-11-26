@@ -71,7 +71,7 @@
       },
       "instruction": "Consigne de la tâche",
       "instructionPlaceholder": "p. ex. Empilez les gobelets le plus vite possible",
-      "instructionHint": "Affiché aux joueurs pendant qu’ils effectuent la tâche",
+      "instructionHint": "Affiché aux joueurs pendant qu’ils effectuent la tâche. Prend en charge Markdown.",
       "doFlow": "Déroulement",
       "doFlowTimer": "Minuteur",
       "doFlowOpen": "Ouvert (sans minuteur)",

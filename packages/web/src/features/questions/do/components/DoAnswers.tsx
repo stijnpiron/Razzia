@@ -13,6 +13,7 @@ import {
   getDoTimerExpiry,
   mergeDoParticipants,
 } from "@razzia/web/features/questions/do/utils"
+import DoInstruction from "@razzia/web/features/questions/do/components/DoInstruction"
 import type { AnswerComponentProps } from "@razzia/web/features/questions/types"
 import {
   DndContext,
@@ -232,11 +233,7 @@ const DoAnswers = ({
   return (
     <div className="mx-auto mb-4 flex w-full max-w-md flex-col items-center gap-4 px-2">
       {flow === "timer" && <DoTimer time={time ?? 0} expiry={expiry} />}
-      {instruction && (
-        <p className="text-center text-lg font-semibold text-white/90">
-          {instruction}
-        </p>
-      )}
+      {instruction && <DoInstruction instruction={instruction} />}
       {doneButton && (
         <Button
           onClick={() => onSubmit([])}

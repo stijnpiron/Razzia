@@ -2,7 +2,14 @@ import type { Page } from "@playwright/test"
 import { EVENTS } from "@razzia/common/constants"
 import { STATUS } from "@razzia/common/types/game/status"
 import { DO_QUIZZ } from "@razzia/e2e/utils/constants"
-import { seedQuizz } from "@razzia/e2e/utils/editor"
+import {
+  openQuizzTab,
+  readQuizz,
+  saveQuizz,
+  seedQuizz,
+  selectOption,
+  switchSetting,
+} from "@razzia/e2e/utils/editor"
 import { expect, test } from "@razzia/e2e/utils/fixtures"
 import { t } from "@razzia/e2e/utils/i18n"
 import { createGame, next, startGame } from "@razzia/e2e/utils/manager"
@@ -36,6 +43,87 @@ const moveParticipantUp = async (manager: Page, username: string) => {
     .toMatch(/matrix.*-/u)
   await manager.keyboard.press("Space")
 }
+
+test("saves and renders Markdown instructions during the quiz", async ({
+  page: manager,
+  newPage,
+}) => {
+  const subject = `Markdown Do ${Date.now()}`
+  const instruction = `## Build a tower\n\n1. Stack **three cups**\n2. Keep it standing\n\nFirst line\nSecond line\n\n[Rules](https://example.com)\n\n[Unsafe](javascript:alert(1))\n\n<img src=x onerror=alert(1)>\n\n${"More instructions.\n\n".repeat(12)}Final instruction.`
+
+  await openQuizzTab(manager)
+  await manager.getByRole("button", { name: t("manager:quizz.create") }).click()
+  await manager.getByPlaceholder(t("quizz:titleQuizzPlaceholder")).fill(subject)
+  await manager
+    .getByPlaceholder(t("quizz:question.placeholder"))
+    .fill("Stack the cups")
+  await selectOption(
+    manager,
+    t("quizz:question.config.answerMode"),
+    t("quizz:questionType.do"),
+  )
+  await manager
+    .getByRole("textbox", { name: t("quizz:question.config.instruction") })
+    .fill(instruction)
+  await switchSetting(manager, t("quizz:question.config.manualProceed")).click()
+  await saveQuizz(manager)
+  expect(readQuizz(subject)?.questions[0]?.instruction).toBe(instruction)
+
+  await manager.goto("/manager/config")
+  await manager.getByRole("button", { name: subject }).click()
+  await manager
+    .getByRole("button", { name: t("manager:quizz.startGame") })
+    .click()
+  const pinDisplay = manager.getByText(/^\d{6}$/u)
+
+  await expect(pinDisplay).toBeVisible()
+  const pin = (await pinDisplay.textContent()) ?? ""
+  const player = await newPage()
+
+  await player.setViewportSize({ width: 390, height: 844 })
+  await joinGame(player, pin, "Alice")
+  await expect(manager.getByText("Alice")).toBeVisible()
+  await startGame(manager)
+
+  const expectFormattedInstruction = async (page: Page) => {
+    await expect(
+      page.getByRole("heading", { name: "Build a tower" }),
+    ).toBeVisible()
+    await expect(page.locator("ol > li")).toHaveCount(2)
+    await expect(
+      page.locator("strong", { hasText: "three cups" }),
+    ).toBeVisible()
+    await expect(page.getByText("First line").locator("br")).toHaveCount(1)
+    await expect(page.getByRole("link", { name: "Rules" })).toHaveAttribute(
+      "href",
+      "https://example.com",
+    )
+    await expect(page.getByRole("link", { name: "Unsafe" })).toHaveAttribute(
+      "href",
+      "",
+    )
+    await expect(page.locator("img[src='x']")).toHaveCount(0)
+  }
+
+  await Promise.all([manager, player].map(expectFormattedInstruction))
+
+  await next(manager)
+  await expect(
+    player.getByRole("heading", { name: "Build a tower" }),
+  ).toBeVisible()
+  await expect(player.locator("ol > li")).toHaveCount(2)
+  await expect(
+    player.locator("strong", { hasText: "three cups" }),
+  ).toBeVisible()
+  await expect(
+    player.getByRole("button", { name: t("game:do.done") }),
+  ).toBeInViewport()
+  await player.getByText("Final instruction.").scrollIntoViewIfNeeded()
+  await expect(player.getByText("Final instruction.")).toBeInViewport()
+  await expect(
+    player.getByRole("button", { name: t("game:do.done") }),
+  ).toBeInViewport()
+})
 
 test("captures roster updates arriving before the ranking screen mounts", async ({
   page: manager,

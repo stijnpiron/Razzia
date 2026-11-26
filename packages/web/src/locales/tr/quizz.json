@@ -71,7 +71,7 @@
       },
       "instruction": "Görev talimatı",
       "instructionPlaceholder": "örn. Bardakları en hızlı şekilde üst üste koy",
-      "instructionHint": "Oyuncular görevi yaparken gösterilir",
+      "instructionHint": "Oyuncular görevi yaparken gösterilir. Markdown desteklenir.",
       "doFlow": "Akış",
       "doFlowTimer": "Zamanlayıcı",
       "doFlowOpen": "Açık (zamanlayıcı yok)",

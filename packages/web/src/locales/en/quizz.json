@@ -71,7 +71,7 @@
       },
       "instruction": "Task instruction",
       "instructionPlaceholder": "e.g. Stack the cups as fast as you can",
-      "instructionHint": "Shown to players while they perform the task",
+      "instructionHint": "Shown to players while they perform the task. Supports Markdown.",
       "doFlow": "Flow",
       "doFlowTimer": "Timer",
       "doFlowOpen": "Open (no timer)",
